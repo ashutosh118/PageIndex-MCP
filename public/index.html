@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PageIndex RAG App</title>
+    <!-- Completely hide favicon -->
+    <link rel="icon" href="data:;base64,iVBORw0KGgo=">
+    <link rel="shortcut icon" href="data:;base64,iVBORw0KGgo=">
+    <link rel="apple-touch-icon" href="data:;base64,iVBORw0KGgo=">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 10px;
+            font-size: 2.5rem;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: rgba(255, 255, 255, 0.9);
+            margin-bottom: 40px;
+            font-size: 1.1rem;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            margin-bottom: 20px;
+        }
+
+        .upload-area {
+            border: 2px dashed #667eea;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        .upload-area.dragging {
+            background: rgba(102, 126, 234, 0.1);
+            border-color: #764ba2;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: transform 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .kb-id {
+            background: #f0f0f0;
+            padding: 10px;
+            border-radius: 6px;
+            margin: 15px 0;
+            font-family: monospace;
+            word-break: break-all;
+        }
+
+        .chat-container {
+            max-height: 500px;
+            overflow-y: auto;
+            margin: 20px 0;
+        }
+
+        .message {
+            margin: 15px 0;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .message.user {
+            background: #e3f2fd;
+            margin-left: 50px;
+        }
+
+        .message.assistant {
+            background: #f5f5f5;
+            margin-right: 50px;
+        }
+
+        .message-label {
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #667eea;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .status {
+            padding: 10px;
+            border-radius: 6px;
+            margin: 10px 0;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .sources {
+            margin-top: 15px;
+            padding: 10px;
+            background: #f9f9f9;
+            border-left: 3px solid #667eea;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📚 PageIndex RAG App</h1>
+        <p class="subtitle">Upload any document and chat with it using AI - No vector database needed!</p>
+
+        <!-- Upload Section -->
+        <div class="card">
+            <h2>📤 Upload Document</h2>
+            <div id="uploadArea" class="upload-area">
+                <p>📁 Drag & drop your file here or click to browse</p>
+                <p style="color: #888; margin-top: 10px;">Supported: PDF, TXT, DOCX, MD (max 50MB)</p>
+                <input type="file" id="fileInput" accept=".pdf,.txt,.docx,.doc,.md">
+            </div>
+            <div id="uploadStatus"></div>
+            <div id="kbInfo" style="display: none;">
+                <h3>✅ Document Indexed</h3>
+                <div class="kb-id" id="kbId"></div>
+                <button class="btn" id="deleteBtn" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); margin-top: 15px;">🗑️ Delete Document</button>
+            </div>
+        </div>
+
+        <!-- Chat Section -->
+        <div class="card" id="chatCard" style="display: none;">
+            <h2>💬 Ask Questions</h2>
+            <div class="chat-container" id="chatContainer"></div>
+            <div class="input-group">
+                <input type="text" id="questionInput" placeholder="Ask a question about your document...">
+                <button class="btn" id="askBtn">Ask</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentKnowledgeBaseId = '';
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const uploadStatus = document.getElementById('uploadStatus');
+        const kbInfo = document.getElementById('kbInfo');
+        const kbId = document.getElementById('kbId');
+        const chatCard = document.getElementById('chatCard');
+        const chatContainer = document.getElementById('chatContainer');
+        const questionInput = document.getElementById('questionInput');
+        const askBtn = document.getElementById('askBtn');
+        const deleteBtn = document.getElementById('deleteBtn');
+
+        // File upload handlers
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragging');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragging');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragging');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileUpload(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileUpload(e.target.files[0]);
+            }
+        });
+
+        async function handleFileUpload(file) {
+            uploadStatus.innerHTML = '<div class="status info">⏳ Uploading and indexing... This may take a moment.</div><div class="loader"></div>';
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    currentKnowledgeBaseId = result.knowledgeBaseId;
+                    uploadStatus.innerHTML = `<div class="status success">✅ ${result.message}</div>`;
+                    kbId.textContent = `Knowledge Base ID: ${result.knowledgeBaseId}`;
+                    kbInfo.style.display = 'block';
+                    chatCard.style.display = 'block';
+                    chatContainer.innerHTML = '<div class="status info">Ready! Ask your first question below.</div>';
+                } else {
+                    uploadStatus.innerHTML = `<div class="status error">❌ ${result.message}</div>`;
+                }
+            } catch (error) {
+                uploadStatus.innerHTML = `<div class="status error">❌ Upload failed: ${error.message}</div>`;
+            }
+        }
+
+        async function askQuestion() {
+            const question = questionInput.value.trim();
+            if (!question) return;
+
+            // Add user message
+            addMessage('user', question);
+            questionInput.value = '';
+            askBtn.disabled = true;
+
+            // Add loading indicator
+            const loaderId = 'loader-' + Date.now();
+            chatContainer.innerHTML += `<div id="${loaderId}" class="loader"></div>`;
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+
+            try {
+                const response = await fetch('/api/query', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        knowledgeBaseId: currentKnowledgeBaseId,
+                        question: question
+                    })
+                });
+
+                const result = await response.json();
+
+                // Remove loader
+                document.getElementById(loaderId).remove();
+
+                // Add assistant response
+                let answerHtml = result.answer;
+                if (result.sources && result.sources.length > 0) {
+                    answerHtml += `<div class="sources"><strong>📚 Sources:</strong> ${result.sources.length} relevant passages found</div>`;
+                }
+                addMessage('assistant', answerHtml);
+            } catch (error) {
+                document.getElementById(loaderId).remove();
+                addMessage('assistant', `❌ Error: ${error.message}`);
+            }
+
+            askBtn.disabled = false;
+        }
+
+        function addMessage(role, content) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}`;
+            messageDiv.innerHTML = `
+                <div class="message-label">${role === 'user' ? '👤 You' : '🤖 Assistant'}</div>
+                <div>${content}</div>
+            `;
+            chatContainer.appendChild(messageDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        async function deleteDocument() {
+            if (!currentKnowledgeBaseId) {
+                alert('No document to delete');
+                return;
+            }
+
+            if (!confirm('Are you sure you want to delete this document? This action cannot be undone.')) {
+                return;
+            }
+
+            deleteBtn.disabled = true;
+            deleteBtn.textContent = '🗑️ Deleting...';
+
+            try {
+                const response = await fetch(`/api/knowledge-bases/${currentKnowledgeBaseId}`, {
+                    method: 'DELETE'
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    uploadStatus.innerHTML = '<div class="status success">✅ Document deleted successfully!</div>';
+                    kbInfo.style.display = 'none';
+                    chatCard.style.display = 'none';
+                    chatContainer.innerHTML = '';
+                    currentKnowledgeBaseId = '';
+                    fileInput.value = '';
+                } else {
+                    uploadStatus.innerHTML = `<div class="status error">❌ Delete failed: ${result.error || result.message}</div>`;
+                }
+            } catch (error) {
+                uploadStatus.innerHTML = `<div class="status error">❌ Delete failed: ${error.message}</div>`;
+            } finally {
+                deleteBtn.disabled = false;
+                deleteBtn.textContent = '🗑️ Delete Document';
+            }
+        }
+
+        deleteBtn.addEventListener('click', deleteDocument);
+        askBtn.addEventListener('click', askQuestion);
+        questionInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') askQuestion();
+        });
+    </script>
+</body>
+</html>
